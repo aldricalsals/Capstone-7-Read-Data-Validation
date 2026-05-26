@@ -3,45 +3,89 @@
 namespace App\Controllers;
 
 use App\Controllers\BaseController;
-use CodeIgniter\HTTP\ResponseInterface;
+use App\Models\UserModel;
 
 class AuthController extends BaseController
 {
-    function __construct()
+    protected $userModel;
+
+    public function __construct()
     {
         helper('form');
+        $this->userModel = new UserModel();
     }
 
     public function login()
     {
+        // Jika form disubmit
         if ($this->request->getPost()) {
+
+            // VALIDATION RULES
+            $rules = [
+                'username' => 'required|min_length[6]',
+                'password' => 'required|min_length[7]|numeric',
+            ];
+
+                        // JALANKAN VALIDATION
+                        if (!$this->validate($rules)) {
+
+                            return view('v_login', [
+                                'validation' => $this->validator
+                            ]);
+                        }
+
+            // AMBIL INPUT DARI FORM
             $username = $this->request->getVar('username');
             $password = $this->request->getVar('password');
 
-            $dataUser = [
-                'username' => 'april',
-                'password' => '202cb962ac59075b964b07152d234b70', // 123
-                'role' => 'admin'
-            ];
+            // CARI USER BERDASARKAN USERNAME
+            $dataUser = $this->userModel
+                ->where(['username' => $username])
+                ->first();
 
-            if ($username == $dataUser['username']) {
-                if (md5($password) == $dataUser['password']) {
+            // JIKA USER DITEMUKAN
+            if ($dataUser) {
+
+                // CEK PASSWORD
+                if (password_verify($password, $dataUser['password'])) {
+
+                    // BUAT SESSION
                     session()->set([
-                        'username' => $dataUser['username'],
-                        'role' => $dataUser['role'],
-                        'isLoggedIn' => TRUE
+                        'username'   => $dataUser['username'],
+                        'email'      => $dataUser['email'],
+                        'role'       => $dataUser['role'],
+                        'logged_in'  => true,
+                        'login_time' => date('Y-m-d H:i:s')
                     ]);
 
+                    // REDIRECT KE HOME
                     return redirect()->to(base_url('/'));
+
                 } else {
-                    session()->setFlashdata('failed', 'Username & Password Salah');
+
+                    // PASSWORD SALAH
+                    session()->setFlashdata(
+                        'failed',
+                        'Username & Password Salah'
+                    );
+
                     return redirect()->back();
                 }
+
             } else {
-                session()->setFlashdata('failed', 'Username Tidak Ditemukan');
+
+                // USERNAME TIDAK DITEMUKAN
+                session()->setFlashdata(
+                    'failed',
+                    'Username Tidak Ditemukan'
+                );
+
                 return redirect()->back();
             }
+
         } else {
+
+            // TAMPILKAN HALAMAN LOGIN
             return view('v_login');
         }
     }
@@ -49,6 +93,7 @@ class AuthController extends BaseController
     public function logout()
     {
         session()->destroy();
+
         return redirect()->to('login');
     }
 }
